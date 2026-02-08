@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+import "@openzeppelin/contracts/access/Ownable.sol";
+
+contract BasePublicGood is Ownable {
+    struct Project {
+        string name;
+        address payable recipient;
+        uint256 totalGrantsReceived;
+        bool isApproved;
+    }
+
+    mapping(uint256 => Project) public projects;
+    uint256 public projectCount;
+
+    event DonationReceived(address indexed donor, uint256 amount);
+    event GrantAwarded(uint256 indexed projectId, uint256 amount);
+
+    constructor() Ownable(msg.sender) {}
+
+    // Add a project that does "Good" for the Base network
+    function nominateProject(string memory _name, address payable _recipient) external onlyOwner {
+        projectCount++;
+        projects[projectCount] = Project(_name, _recipient, 0, true);
+    }
+
+    // Accept donations to the Public Good fund
+    receive() external payable {
+        emit DonationReceived(msg.sender, msg.value);
+    }
+
+    // Award a grant to a project
+    function awardGrant(uint256 _projectId, uint256 _amount) external onlyOwner {
+        require(projects[_projectId].isApproved, "Project not approved");
+        require(address(this).balance >= _amount, "Insufficient funds in Good Pool");
+
+        projects[_projectId].totalGrantsReceived += _amount;
+        projects[_projectId].recipient.transfer(_amount);
+
+        emit GrantAwarded(_projectId, _amount);
+    }
+}
